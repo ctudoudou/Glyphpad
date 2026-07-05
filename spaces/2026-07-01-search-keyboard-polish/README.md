@@ -16,8 +16,8 @@ Glyphpad already supports search, folders, horizontal page navigation, and launc
 - Automatic classification.
 - LLM-assisted search.
 - Full Spotlight-style ranking.
-- Flattening foldered apps into draggable top-level search results before drag semantics are redesigned.
+- Making foldered app search results draggable top-level layout items.
 
 ## Scope
 
-This iteration keeps the launcher model intact: foldered app matches surface their containing folder first, and keyboard commands operate on the visible result set.
+This iteration builds on `spaces/2026-06-26-folder-app-search/`: foldered app matches are visible as launchable app results, but they are not treated as draggable top-level layout items. Keyboard commands operate on the visible result set.
