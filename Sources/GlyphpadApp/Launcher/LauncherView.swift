@@ -15,8 +15,12 @@ struct LauncherView: View {
     @State private var dragState: LauncherInternalDragState?
     @State private var suppressFolderOpen = false
 
+    private var searchQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private var filteredItems: [LauncherItem] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let query = searchQuery
         guard !query.isEmpty else {
             return library.launcherItems
         }
@@ -27,7 +31,7 @@ struct LauncherView: View {
         for item in library.launcherItems {
             switch item {
             case .app(let app):
-                if appMatches(app, query: query) {
+                if app.matchesSearch(query) {
                     appendSearchResult(.app(app), to: &matchedItems, usedItemIDs: &usedItemIDs)
                 }
             case .folder(let folder):
@@ -35,18 +39,13 @@ struct LauncherView: View {
                     appendSearchResult(.folder(folder), to: &matchedItems, usedItemIDs: &usedItemIDs)
                 }
 
-                for app in library.apps(in: folder) where appMatches(app, query: query) {
+                for app in library.apps(in: folder) where app.matchesSearch(query) {
                     appendSearchResult(.app(app), to: &matchedItems, usedItemIDs: &usedItemIDs)
                 }
             }
         }
 
         return matchedItems
-    }
-
-    private func appMatches(_ app: InstalledApplication, query: String) -> Bool {
-        app.displayName.localizedCaseInsensitiveContains(query)
-            || app.bundleIdentifier?.localizedCaseInsensitiveContains(query) == true
     }
 
     private func appendSearchResult(
@@ -85,7 +84,10 @@ struct LauncherView: View {
                     .opacity(isBackdropPresented ? 1 : 0)
 
                 VStack(spacing: 34) {
-                    SearchField(text: $searchText)
+                    SearchField(
+                        text: $searchText,
+                        onSubmit: activateFirstSearchResult
+                    )
                         .padding(.top, max(42, proxy.safeAreaInsets.top + 28))
 
                     launcherContent(maxSize: proxy.size)
@@ -146,6 +148,9 @@ struct LauncherView: View {
         }
         .ignoresSafeArea()
         .focusable()
+        .onChange(of: searchText) { _, _ in
+            currentPageID = 0
+        }
         .onAppear {
             library.reload()
             DispatchQueue.main.async {
@@ -167,7 +172,11 @@ struct LauncherView: View {
             }
         }
         .onExitCommand {
-            dismiss()
+            if openFolder != nil {
+                closeOpenFolder()
+            } else {
+                dismiss()
+            }
         }
     }
 
@@ -410,6 +419,20 @@ struct LauncherView: View {
 
     private func dismiss() {
         onDismiss()
+    }
+
+    private func activateFirstSearchResult() {
+        guard !searchQuery.isEmpty, let firstItem = filteredItems.first else {
+            return
+        }
+
+        switch firstItem {
+        case .app(let app):
+            library.launch(app)
+            dismiss()
+        case .folder(let folder):
+            openLauncherFolder(folder)
+        }
     }
 
     private func openLauncherFolder(_ folder: FolderRecord) {
