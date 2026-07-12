@@ -34,6 +34,7 @@ Glyphpad keeps the classic full-screen grid, search, folders, pages, and drag so
 - **Only about 3 MB**: small enough to feel like a system utility, not another platform.
 - **Native and fast**: it is a macOS app.
 - **Search first**: open it and start typing. The search field is already ready.
+- **Leave the pointer alone**: use the arrow keys to select apps and folders, then press Return to open them.
 - **Folders and sorting are saved**: drag apps around, create folders, move apps in and out, and Glyphpad remembers the layout.
 - **No empty-folder graveyard**: empty folders clean themselves up.
 - **Classic or compact**: use horizontal pages for the Launchpad rhythm, or vertical scrolling when you have a lot of apps.
@@ -107,8 +108,8 @@ Basic flow:
 | `Option + Space` | Default global hot key to show or hide Glyphpad. This can be changed in Settings. |
 | `Command + ,` | Open the Glyphpad Settings window while Glyphpad is active. |
 | `ESC` | Close the launcher. |
-| `Left Arrow` | Go to the previous page in horizontal page mode. |
-| `Right Arrow` | Go to the next page in horizontal page mode. |
+| `Arrow Keys` | Select apps and folders. With no selection, Left and Right flip horizontal pages. |
+| `Return` | Launch the selected app or open the selected folder. |
 | `Command + Q` | Quit Glyphpad. |
 
 ## Settings

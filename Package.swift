@@ -39,6 +39,12 @@ let package = Package(
             dependencies: [
                 "GlyphpadStorage"
             ]
+        ),
+        .testTarget(
+            name: "GlyphpadCoreTests",
+            dependencies: [
+                "GlyphpadCore"
+            ]
         )
     ]
 )

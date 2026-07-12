@@ -1,9 +1,9 @@
 import AppKit
+import GlyphpadCore
 import SwiftUI
 
 final class LauncherWindow: NSWindow {
     var dismissHandler: (() -> Void)?
-    var shouldHandlePageNavigation: (() -> Bool)?
 
     init(contentRect: NSRect) {
         super.init(
@@ -28,7 +28,7 @@ final class LauncherWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, handlePageNavigation(event) {
+        if event.type == .keyDown, handleGridNavigation(event) {
             return
         }
 
@@ -50,26 +50,34 @@ final class LauncherWindow: NSWindow {
         super.keyDown(with: event)
     }
 
-    private func handlePageNavigation(_ event: NSEvent) -> Bool {
-        guard shouldHandlePageNavigation?() == true else {
-            return false
-        }
+    private func handleGridNavigation(_ event: NSEvent) -> Bool {
         guard event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else {
             return false
         }
 
-        let direction: PageNavigationDirection
+        let direction: GridNavigationDirection
         switch event.keyCode {
         case 123:
-            direction = .previous
+            direction = .left
         case 124:
-            direction = .next
+            direction = .right
+        case 125:
+            direction = .down
+        case 126:
+            direction = .up
         default:
             return false
         }
 
+        if direction == .left || direction == .right,
+           let fieldEditor = firstResponder as? NSTextView,
+           fieldEditor.isFieldEditor,
+           !fieldEditor.string.isEmpty {
+            return false
+        }
+
         NotificationCenter.default.post(
-            name: .glyphpadNavigatePage,
+            name: .glyphpadMoveGridSelection,
             object: self,
             userInfo: ["direction": direction.rawValue]
         )

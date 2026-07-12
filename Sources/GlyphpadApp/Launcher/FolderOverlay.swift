@@ -8,6 +8,7 @@ struct FolderOverlay: View {
     let rename: (String) -> Void
     let launch: (InstalledApplication) -> Void
     let activeDragItemID: String?
+    let selectedItemID: String?
     let onInternalDragChanged: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
     let onInternalDragEnded: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
     let close: () -> Void
@@ -21,6 +22,7 @@ struct FolderOverlay: View {
         rename: @escaping (String) -> Void,
         launch: @escaping (InstalledApplication) -> Void,
         activeDragItemID: String?,
+        selectedItemID: String?,
         onInternalDragChanged: @escaping (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void,
         onInternalDragEnded: @escaping (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void,
         close: @escaping () -> Void
@@ -31,6 +33,7 @@ struct FolderOverlay: View {
         self.rename = rename
         self.launch = launch
         self.activeDragItemID = activeDragItemID
+        self.selectedItemID = selectedItemID
         self.onInternalDragChanged = onInternalDragChanged
         self.onInternalDragEnded = onInternalDragEnded
         self.close = close
@@ -137,6 +140,7 @@ struct FolderOverlay: View {
                             app: app,
                             settings: settings,
                             activeDragItemID: activeDragItemID,
+                            isKeyboardSelected: selectedItemID == LauncherItem.app(app).id,
                             launch: launch,
                             onInternalDragChanged: onInternalDragChanged,
                             onInternalDragEnded: onInternalDragEnded
@@ -175,6 +179,7 @@ struct FolderAppDragTile: View {
     let app: InstalledApplication
     let settings: LauncherSettings
     let activeDragItemID: String?
+    let isKeyboardSelected: Bool
     let launch: (InstalledApplication) -> Void
     let onInternalDragChanged: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
     let onInternalDragEnded: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
@@ -187,10 +192,12 @@ struct FolderAppDragTile: View {
         AppTile(app: app, settings: settings) {
             launch(app)
         }
+        .launcherKeyboardSelection(isKeyboardSelected)
         .opacity(activeDragItemID == item.id ? 0.42 : 1)
         .scaleEffect(activeDragItemID == item.id ? 0.94 : 1)
         .highPriorityGesture(internalDragGesture)
         .animation(.easeOut(duration: 0.12), value: activeDragItemID)
+        .animation(.easeOut(duration: 0.14), value: isKeyboardSelected)
     }
 
     private var internalDragGesture: some Gesture {

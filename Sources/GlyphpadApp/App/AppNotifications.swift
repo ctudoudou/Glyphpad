@@ -3,13 +3,8 @@ import SwiftUI
 
 extension Notification.Name {
     static let glyphpadToggleSettings = Notification.Name("GlyphpadToggleSettings")
-    static let glyphpadNavigatePage = Notification.Name("GlyphpadNavigatePage")
+    static let glyphpadMoveGridSelection = Notification.Name("GlyphpadMoveGridSelection")
     static let glyphpadLauncherWillDismiss = Notification.Name("GlyphpadLauncherWillDismiss")
-}
-
-enum PageNavigationDirection: String {
-    case previous
-    case next
 }
 
 enum LauncherDropPlacement: Equatable {

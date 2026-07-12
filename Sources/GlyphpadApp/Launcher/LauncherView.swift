@@ -1,5 +1,6 @@
-import SwiftUI
+import AppKit
 import GlyphpadCore
+import SwiftUI
 
 struct LauncherView: View {
     @ObservedObject var settingsController: LauncherSettingsController
@@ -14,6 +15,7 @@ struct LauncherView: View {
     @State private var launcherItemFrames: [String: CGRect] = [:]
     @State private var dragState: LauncherInternalDragState?
     @State private var suppressFolderOpen = false
+    @State private var selectedItemID: String?
 
     private var searchQuery: String {
         searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -46,6 +48,13 @@ struct LauncherView: View {
         }
 
         return matchedItems
+    }
+
+    private var keyboardItems: [LauncherItem] {
+        guard let openFolder else {
+            return filteredItems
+        }
+        return library.apps(in: openFolder).map(LauncherItem.app)
     }
 
     private func appendSearchResult(
@@ -118,6 +127,7 @@ struct LauncherView: View {
                             dismiss()
                         },
                         activeDragItemID: dragState?.item.id,
+                        selectedItemID: selectedItemID,
                         onInternalDragChanged: updateInternalDrag,
                         onInternalDragEnded: finishInternalDrag,
                         close: closeOpenFolder
@@ -150,6 +160,16 @@ struct LauncherView: View {
         .focusable()
         .onChange(of: searchText) { _, _ in
             currentPageID = 0
+            selectedItemID = searchQuery.isEmpty ? nil : filteredItems.first?.id
+        }
+        .onChange(of: filteredItems.map(\.id)) { _, visibleItemIDs in
+            guard openFolder == nil else {
+                return
+            }
+            guard let selectedItemID, visibleItemIDs.contains(selectedItemID) else {
+                self.selectedItemID = searchQuery.isEmpty ? nil : visibleItemIDs.first
+                return
+            }
         }
         .onAppear {
             library.reload()
@@ -170,6 +190,13 @@ struct LauncherView: View {
             withAnimation(LauncherPresentationAnimation.backdropOut) {
                 isBackdropPresented = false
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .glyphpadMoveGridSelection)) { notification in
+            guard let rawDirection = notification.userInfo?["direction"] as? String,
+                  let direction = GridNavigationDirection(rawValue: rawDirection) else {
+                return
+            }
+            moveGridSelection(direction)
         }
         .onExitCommand {
             if openFolder != nil {
@@ -205,36 +232,48 @@ struct LauncherView: View {
             let displayItems = visuallyOrderedItems(filteredItems, visualState: dragVisualState)
             switch settings.navigationMode {
             case .verticalScroll:
-                ScrollView(.vertical, showsIndicators: false) {
-                    ZStack(alignment: .top) {
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                dismiss()
-                            }
+                ScrollViewReader { scrollProxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        ZStack(alignment: .top) {
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    dismiss()
+                                }
 
-                        LazyVGrid(columns: gridColumns(for: settings), spacing: settings.verticalSpacing) {
-                            ForEach(displayItems) { item in
-                                LauncherItemTile(
-                                    item: item,
-                                    settings: settings,
-                                    library: library,
-                                    openFolder: openLauncherFolder,
-                                    launch: { app in
-                                        library.launch(app)
-                                        dismiss()
-                                    },
-                                    dragVisualState: dragVisualState,
-                                    onInternalDragChanged: updateInternalDrag,
-                                    onInternalDragEnded: finishInternalDrag
-                                )
+                            LazyVGrid(columns: gridColumns(for: settings), spacing: settings.verticalSpacing) {
+                                ForEach(displayItems) { item in
+                                    LauncherItemTile(
+                                        item: item,
+                                        settings: settings,
+                                        library: library,
+                                        openFolder: openLauncherFolder,
+                                        launch: { app in
+                                            library.launch(app)
+                                            dismiss()
+                                        },
+                                        isKeyboardSelected: selectedItemID == item.id,
+                                        dragVisualState: dragVisualState,
+                                        onInternalDragChanged: updateInternalDrag,
+                                        onInternalDragEnded: finishInternalDrag
+                                    )
+                                    .id(item.id)
+                                }
                             }
+                            .padding(.vertical, 6)
+                            .animation(
+                                .spring(response: 0.24, dampingFraction: 0.78),
+                                value: displayItems.map(\.id)
+                            )
                         }
-                        .padding(.vertical, 6)
-                        .animation(
-                            .spring(response: 0.24, dampingFraction: 0.78),
-                            value: displayItems.map(\.id)
-                        )
+                    }
+                    .onChange(of: selectedItemID) { _, itemID in
+                        guard let itemID else {
+                            return
+                        }
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            scrollProxy.scrollTo(itemID, anchor: .center)
+                        }
                     }
                 }
                 .frame(width: maxGridWidth, height: maxGridHeight)
@@ -253,6 +292,7 @@ struct LauncherView: View {
                         dismiss()
                     },
                     currentPageID: $currentPageID,
+                    selectedItemID: selectedItemID,
                     dragVisualState: dragVisualState,
                     onInternalDragChanged: updateInternalDrag,
                     onInternalDragEnded: finishInternalDrag
@@ -422,11 +462,13 @@ struct LauncherView: View {
     }
 
     private func activateFirstSearchResult() {
-        guard !searchQuery.isEmpty, let firstItem = filteredItems.first else {
+        let items = keyboardItems
+        guard let item = items.first(where: { $0.id == selectedItemID })
+            ?? (searchQuery.isEmpty && openFolder == nil ? nil : items.first) else {
             return
         }
 
-        switch firstItem {
+        switch item {
         case .app(let app):
             library.launch(app)
             dismiss()
@@ -441,14 +483,71 @@ struct LauncherView: View {
         }
 
         openFolder = folder
+        selectedItemID = library.apps(in: folder).first.map { LauncherItem.app($0).id }
     }
 
     private func closeOpenFolder() {
+        let closingFolderID = openFolder.map { LauncherItem.folder($0).id }
         openFolder = nil
+        selectedItemID = closingFolderID
         suppressFolderOpen = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) {
             suppressFolderOpen = false
         }
+    }
+
+    private func moveGridSelection(_ direction: GridNavigationDirection) {
+        let items = keyboardItems
+        let settings = fittedSettings
+        let pageSize = max(1, settings.clampedColumns * settings.clampedRows)
+
+        if openFolder == nil,
+           searchQuery.isEmpty,
+           selectedItemID == nil,
+           settings.navigationMode == .horizontalPages,
+           direction == .left || direction == .right {
+            let currentPage = currentPageID ?? 0
+            let pageCount = max(1, Int(ceil(Double(items.count) / Double(pageSize))))
+            currentPageID = direction == .left
+                ? max(0, currentPage - 1)
+                : min(pageCount - 1, currentPage + 1)
+            return
+        }
+
+        let currentIndex = selectedItemID.flatMap { selectedItemID in
+            items.firstIndex { $0.id == selectedItemID }
+        }
+        let columns = openFolder == nil ? settings.clampedColumns : min(max(items.count, 2), 4)
+        if currentIndex == nil,
+           openFolder == nil,
+           searchQuery.isEmpty,
+           settings.navigationMode == .horizontalPages,
+           !items.isEmpty {
+            selectedItemID = items[min((currentPageID ?? 0) * pageSize, items.count - 1)].id
+            return
+        }
+
+        guard let nextIndex = GridSelectionNavigator.nextIndex(
+            currentIndex: currentIndex,
+            itemCount: items.count,
+            columns: columns,
+            direction: direction
+        ) else {
+            selectedItemID = nil
+            return
+        }
+
+        selectedItemID = items[nextIndex].id
+        guard openFolder == nil, settings.navigationMode == .horizontalPages else {
+            return
+        }
+
+        currentPageID = nextIndex / pageSize
+    }
+
+    private var fittedSettings: LauncherSettings {
+        let screenSize = NSScreen.main?.frame.size ?? CGSize(width: 1440, height: 900)
+        return settingsController.settings.fitting(maxSize: screenSize)
     }
 
     @ViewBuilder

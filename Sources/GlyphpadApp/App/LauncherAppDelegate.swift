@@ -53,9 +53,6 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         let windowFrame = screenFrame.insetBy(dx: -2, dy: -2)
         let window = LauncherWindow(contentRect: windowFrame)
         window.dismissHandler = { [weak self] in self?.dismissLauncher() }
-        window.shouldHandlePageNavigation = { [weak settingsController] in
-            settingsController?.settings.navigationMode == .horizontalPages
-        }
 
         let rootView = LauncherView(settingsController: settingsController) { [weak self] in
             self?.dismissLauncher()

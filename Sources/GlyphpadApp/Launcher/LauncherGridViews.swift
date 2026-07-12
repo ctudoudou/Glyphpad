@@ -69,6 +69,7 @@ struct PagedLauncherGrid: View {
     let dismiss: () -> Void
     let launch: (InstalledApplication) -> Void
     @Binding var currentPageID: Int?
+    let selectedItemID: String?
     let dragVisualState: LauncherDragVisualState
     let onInternalDragChanged: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
     let onInternalDragEnded: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
@@ -113,6 +114,7 @@ struct PagedLauncherGrid: View {
                                     library: library,
                                     openFolder: openFolder,
                                     launch: launch,
+                                    isKeyboardSelected: selectedItemID == item.id,
                                     dragVisualState: dragVisualState,
                                     onInternalDragChanged: onInternalDragChanged,
                                     onInternalDragEnded: onInternalDragEnded
@@ -143,24 +145,6 @@ struct PagedLauncherGrid: View {
         .onChange(of: pageCount) { _, newPageCount in
             currentPageID = min(currentPageID ?? 0, max(0, newPageCount - 1))
         }
-        .onReceive(NotificationCenter.default.publisher(for: .glyphpadNavigatePage)) { notification in
-            guard let rawDirection = notification.userInfo?["direction"] as? String,
-                  let direction = PageNavigationDirection(rawValue: rawDirection) else {
-                return
-            }
-
-            movePage(direction)
-        }
-    }
-
-    private func movePage(_ direction: PageNavigationDirection) {
-        let currentPage = min(currentPageID ?? 0, pageCount - 1)
-        switch direction {
-        case .previous:
-            currentPageID = max(0, currentPage - 1)
-        case .next:
-            currentPageID = min(pageCount - 1, currentPage + 1)
-        }
     }
 }
 
@@ -170,6 +154,7 @@ struct LauncherItemTile: View {
     @ObservedObject var library: ApplicationLibrary
     let openFolder: (FolderRecord) -> Void
     let launch: (InstalledApplication) -> Void
+    let isKeyboardSelected: Bool
     let dragVisualState: LauncherDragVisualState
     let onInternalDragChanged: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
     let onInternalDragEnded: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
@@ -200,8 +185,10 @@ struct LauncherItemTile: View {
                     )
                 }
             }
+            .launcherKeyboardSelection(isKeyboardSelected)
             .highPriorityGesture(internalDragGesture)
             .animation(.spring(response: 0.22, dampingFraction: 0.72), value: dragVisualState)
+            .animation(.easeOut(duration: 0.14), value: isKeyboardSelected)
     }
 
     private var internalDragGesture: some Gesture {
@@ -335,6 +322,35 @@ struct LauncherItemTile: View {
         }
     }
 
+}
+
+private struct LauncherKeyboardSelectionModifier: ViewModifier {
+    let isSelected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isSelected ? 1.045 : 1)
+            .background {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(.white.opacity(isSelected ? 0.12 : 0))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(.white.opacity(isSelected ? 0.58 : 0), lineWidth: 1.5)
+                    }
+            }
+            .shadow(
+                color: .black.opacity(isSelected ? 0.20 : 0),
+                radius: isSelected ? 12 : 0,
+                x: 0,
+                y: isSelected ? 7 : 0
+            )
+    }
+}
+
+extension View {
+    func launcherKeyboardSelection(_ isSelected: Bool) -> some View {
+        modifier(LauncherKeyboardSelectionModifier(isSelected: isSelected))
+    }
 }
 
 struct LauncherDragPreview: View {
