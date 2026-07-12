@@ -327,23 +327,23 @@ struct LauncherItemTile: View {
 private struct LauncherKeyboardSelectionModifier: ViewModifier {
     let isSelected: Bool
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content
-            .scaleEffect(isSelected ? 1.045 : 1)
-            .background {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(.white.opacity(isSelected ? 0.12 : 0))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(.white.opacity(isSelected ? 0.58 : 0), lineWidth: 1.5)
-                    }
-            }
-            .shadow(
-                color: .black.opacity(isSelected ? 0.20 : 0),
-                radius: isSelected ? 12 : 0,
-                x: 0,
-                y: isSelected ? 7 : 0
-            )
+        if isSelected {
+            content
+                .scaleEffect(1.045)
+                .background {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(.white.opacity(0.12))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .stroke(.white.opacity(0.58), lineWidth: 1.5)
+                        }
+                }
+                .shadow(color: .black.opacity(0.20), radius: 12, x: 0, y: 7)
+        } else {
+            content
+        }
     }
 }
 

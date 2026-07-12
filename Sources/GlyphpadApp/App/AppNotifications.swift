@@ -4,6 +4,7 @@ import SwiftUI
 extension Notification.Name {
     static let glyphpadToggleSettings = Notification.Name("GlyphpadToggleSettings")
     static let glyphpadMoveGridSelection = Notification.Name("GlyphpadMoveGridSelection")
+    static let glyphpadActivateGridSelection = Notification.Name("GlyphpadActivateGridSelection")
     static let glyphpadLauncherWillDismiss = Notification.Name("GlyphpadLauncherWillDismiss")
 }
 

@@ -95,7 +95,7 @@ struct LauncherView: View {
                 VStack(spacing: 34) {
                     SearchField(
                         text: $searchText,
-                        onSubmit: activateFirstSearchResult
+                        onSubmit: activateKeyboardSelection
                     )
                         .padding(.top, max(42, proxy.safeAreaInsets.top + 28))
 
@@ -197,6 +197,9 @@ struct LauncherView: View {
                 return
             }
             moveGridSelection(direction)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .glyphpadActivateGridSelection)) { _ in
+            activateKeyboardSelection()
         }
         .onExitCommand {
             if openFolder != nil {
@@ -461,7 +464,7 @@ struct LauncherView: View {
         onDismiss()
     }
 
-    private func activateFirstSearchResult() {
+    private func activateKeyboardSelection() {
         let items = keyboardItems
         guard let item = items.first(where: { $0.id == selectedItemID })
             ?? (searchQuery.isEmpty && openFolder == nil ? nil : items.first) else {

@@ -31,6 +31,9 @@ final class LauncherWindow: NSWindow {
         if event.type == .keyDown, handleGridNavigation(event) {
             return
         }
+        if event.type == .keyDown, handleGridActivation(event) {
+            return
+        }
 
         super.sendEvent(event)
     }
@@ -81,6 +84,19 @@ final class LauncherWindow: NSWindow {
             object: self,
             userInfo: ["direction": direction.rawValue]
         )
+        return true
+    }
+
+    private func handleGridActivation(_ event: NSEvent) -> Bool {
+        guard event.keyCode == 36,
+              event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else {
+            return false
+        }
+        guard !((firstResponder as? NSTextView)?.isFieldEditor == true) else {
+            return false
+        }
+
+        NotificationCenter.default.post(name: .glyphpadActivateGridSelection, object: self)
         return true
     }
 
