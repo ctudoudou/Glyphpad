@@ -114,6 +114,7 @@ struct PagedLauncherGrid: View {
                                     library: library,
                                     openFolder: openFolder,
                                     launch: launch,
+                                    dismiss: dismiss,
                                     isKeyboardSelected: selectedItemID == item.id,
                                     dragVisualState: dragVisualState,
                                     onInternalDragChanged: onInternalDragChanged,
@@ -154,6 +155,7 @@ struct LauncherItemTile: View {
     @ObservedObject var library: ApplicationLibrary
     let openFolder: (FolderRecord) -> Void
     let launch: (InstalledApplication) -> Void
+    let dismiss: () -> Void
     let isKeyboardSelected: Bool
     let dragVisualState: LauncherDragVisualState
     let onInternalDragChanged: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
@@ -186,6 +188,9 @@ struct LauncherItemTile: View {
                 }
             }
             .launcherKeyboardSelection(isKeyboardSelected)
+            .contextMenu {
+                itemContextMenu
+            }
             .highPriorityGesture(internalDragGesture)
             .animation(.spring(response: 0.22, dampingFraction: 0.72), value: dragVisualState)
             .animation(.easeOut(duration: 0.14), value: isKeyboardSelected)
@@ -199,6 +204,36 @@ struct LauncherItemTile: View {
             .onEnded { value in
                 onInternalDragEnded(item, settings, value.location, nil)
             }
+    }
+
+    @ViewBuilder
+    private var itemContextMenu: some View {
+        switch item {
+        case .app(let app):
+            Button {
+                launch(app)
+            } label: {
+                Label("Open", systemImage: "arrow.up.forward.app")
+            }
+            Button {
+                library.revealInFinder(app)
+                dismiss()
+            } label: {
+                Label("Show in Finder", systemImage: "folder")
+            }
+            Divider()
+            Button {
+                library.setHidden(true, app: app)
+            } label: {
+                Label("Hide from Glyphpad", systemImage: "eye.slash")
+            }
+        case .folder(let folder):
+            Button {
+                openFolder(folder)
+            } label: {
+                Label("Open Folder", systemImage: "folder")
+            }
+        }
     }
 
     private var tileOpacity: Double {

@@ -36,6 +36,7 @@ Glyphpad keeps the classic full-screen grid, search, folders, pages, and drag so
 - **Search first**: open it and start typing. The search field is already ready.
 - **Leave the pointer alone**: use the arrow keys to select apps and folders, then press Return to open them.
 - **Folders and sorting are saved**: drag apps around, create folders, move apps in and out, and Glyphpad remembers the layout.
+- **Right-click, tidy up**: reveal apps in Finder, move them out of folders, or hide them from Glyphpad without uninstalling anything.
 - **No empty-folder graveyard**: empty folders clean themselves up.
 - **Classic or compact**: use horizontal pages for the Launchpad rhythm, or vertical scrolling when you have a lot of apps.
 - **Custom Launchpad background**: use your own image and tune the blur so it feels like your launcher, not a rented screen.
@@ -98,8 +99,9 @@ Basic flow:
 4. Drag apps to reorder them.
 5. Drag one app onto another to create a folder.
 6. Move apps into a folder, or drag them back out to the top level.
-7. Use `Command + ,` to open Settings and tune layout, pages, background, icon packs, API settings, and the global hot key.
-8. Use `Option + Space` for quick launch.
+7. Right-click an app to open it, reveal it in Finder, move it out of a folder, or hide it from Glyphpad.
+8. Use `Command + ,` to open Settings and tune layout, pages, background, icon packs, hidden apps, API settings, and the global hot key.
+9. Use `Option + Space` for quick launch.
 
 ## Keyboard Shortcuts
 
@@ -117,6 +119,7 @@ Basic flow:
 Glyphpad does not stuff the launcher full of buttons. All configuration lives in a separate Settings window:
 
 - **Layout**: auto-arrange, columns, rows, icon size, vertical scrolling, and horizontal pages.
+- **Applications**: restore hidden apps and review the contextual actions available in the launcher.
 - **Keyboard**: record a custom global hot key and reset it to the default.
 - **Appearance**: choose a background image, tune blur strength, import icon packs, and clear imported icons.
 - **API**: store an OpenAI-compatible endpoint and API key locally for future classification features.

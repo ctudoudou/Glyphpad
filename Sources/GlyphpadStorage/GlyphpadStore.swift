@@ -1,7 +1,7 @@
 import Foundation
 
 public final class GlyphpadStore: @unchecked Sendable {
-    public static let currentSchemaVersion = 5
+    public static let currentSchemaVersion = 6
 
     private let database: SQLiteDatabase
 
@@ -51,6 +51,7 @@ public final class GlyphpadStore: @unchecked Sendable {
                 display_name TEXT NOT NULL,
                 executable_path TEXT,
                 category_id TEXT,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
                 discovered_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
                 FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE SET NULL
@@ -130,6 +131,7 @@ public final class GlyphpadStore: @unchecked Sendable {
         try? database.execute("ALTER TABLE launcher_settings ADD COLUMN api_key TEXT;")
         try? database.execute("ALTER TABLE launcher_settings ADD COLUMN show_hot_key_code INTEGER NOT NULL DEFAULT 49;")
         try? database.execute("ALTER TABLE launcher_settings ADD COLUMN show_hot_key_modifiers INTEGER NOT NULL DEFAULT 2048;")
+        try? database.execute("ALTER TABLE apps ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0;")
         try database.execute(
             """
             CREATE TABLE IF NOT EXISTS app_icon_overrides (

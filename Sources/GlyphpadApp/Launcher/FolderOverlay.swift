@@ -7,6 +7,9 @@ struct FolderOverlay: View {
     let settings: LauncherSettings
     let rename: (String) -> Void
     let launch: (InstalledApplication) -> Void
+    let reveal: (InstalledApplication) -> Void
+    let moveOut: (InstalledApplication) -> Void
+    let hide: (InstalledApplication) -> Void
     let activeDragItemID: String?
     let selectedItemID: String?
     let onInternalDragChanged: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
@@ -21,6 +24,9 @@ struct FolderOverlay: View {
         settings: LauncherSettings,
         rename: @escaping (String) -> Void,
         launch: @escaping (InstalledApplication) -> Void,
+        reveal: @escaping (InstalledApplication) -> Void,
+        moveOut: @escaping (InstalledApplication) -> Void,
+        hide: @escaping (InstalledApplication) -> Void,
         activeDragItemID: String?,
         selectedItemID: String?,
         onInternalDragChanged: @escaping (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void,
@@ -32,6 +38,9 @@ struct FolderOverlay: View {
         self.settings = settings
         self.rename = rename
         self.launch = launch
+        self.reveal = reveal
+        self.moveOut = moveOut
+        self.hide = hide
         self.activeDragItemID = activeDragItemID
         self.selectedItemID = selectedItemID
         self.onInternalDragChanged = onInternalDragChanged
@@ -142,6 +151,9 @@ struct FolderOverlay: View {
                             activeDragItemID: activeDragItemID,
                             isKeyboardSelected: selectedItemID == LauncherItem.app(app).id,
                             launch: launch,
+                            reveal: reveal,
+                            moveOut: moveOut,
+                            hide: hide,
                             onInternalDragChanged: onInternalDragChanged,
                             onInternalDragEnded: onInternalDragEnded
                         )
@@ -181,6 +193,9 @@ struct FolderAppDragTile: View {
     let activeDragItemID: String?
     let isKeyboardSelected: Bool
     let launch: (InstalledApplication) -> Void
+    let reveal: (InstalledApplication) -> Void
+    let moveOut: (InstalledApplication) -> Void
+    let hide: (InstalledApplication) -> Void
     let onInternalDragChanged: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
     let onInternalDragEnded: (LauncherItem, LauncherSettings, CGPoint, UUID?) -> Void
 
@@ -193,6 +208,29 @@ struct FolderAppDragTile: View {
             launch(app)
         }
         .launcherKeyboardSelection(isKeyboardSelected)
+        .contextMenu {
+            Button {
+                launch(app)
+            } label: {
+                Label("Open", systemImage: "arrow.up.forward.app")
+            }
+            Button {
+                reveal(app)
+            } label: {
+                Label("Show in Finder", systemImage: "folder")
+            }
+            Divider()
+            Button {
+                moveOut(app)
+            } label: {
+                Label("Move Out of Folder", systemImage: "arrow.up.right.square")
+            }
+            Button {
+                hide(app)
+            } label: {
+                Label("Hide from Glyphpad", systemImage: "eye.slash")
+            }
+        }
         .opacity(activeDragItemID == item.id ? 0.42 : 1)
         .scaleEffect(activeDragItemID == item.id ? 0.94 : 1)
         .highPriorityGesture(internalDragGesture)

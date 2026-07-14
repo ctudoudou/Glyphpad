@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 
 struct SettingsWindowView: View {
     @ObservedObject var controller: LauncherSettingsController
+    @ObservedObject var library: ApplicationLibrary
     @StateObject private var iconPackController = AppIconPackController()
     @State private var selectedSection: SettingsSection = .layout
     @State private var isRecordingHotKey = false
@@ -32,6 +33,9 @@ struct SettingsWindowView: View {
         .controlSize(.regular)
         .frame(width: 760, height: 560)
         .background(VisualEffectView(material: .sidebar, blendingMode: .behindWindow))
+        .onAppear {
+            library.loadIfNeeded()
+        }
     }
 
     private var settingsSidebar: some View {
@@ -102,10 +106,79 @@ struct SettingsWindowView: View {
         switch selectedSection {
         case .layout:
             layoutSettings
+        case .applications:
+            applicationSettings
         case .appearance:
             appearanceSettings
         case .automation:
             automationSettings
+        }
+    }
+
+    private var applicationSettings: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SettingsGroup(
+                title: "Hidden Applications",
+                subtitle: "Apps hidden from the launcher stay installed and can be restored at any time."
+            ) {
+                HStack(spacing: 10) {
+                    Label(
+                        library.hiddenApps.isEmpty
+                            ? "No hidden applications"
+                            : "\(library.hiddenApps.count) hidden",
+                        systemImage: library.hiddenApps.isEmpty ? "checkmark.circle.fill" : "eye.slash"
+                    )
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(library.hiddenApps.isEmpty ? .green : .secondary)
+
+                    Spacer()
+
+                    Button {
+                        library.restoreAllHiddenApps()
+                    } label: {
+                        Label("Restore All", systemImage: "eye")
+                    }
+                    .disabled(library.hiddenApps.isEmpty)
+                }
+
+                if library.hiddenApps.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "square.grid.3x3.fill")
+                            .font(.system(size: 28, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Text("Right-click an app in the launcher to hide it.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(library.hiddenApps) { app in
+                            HiddenApplicationRow(app: app) {
+                                library.setHidden(false, app: app)
+                            }
+
+                            if app.id != library.hiddenApps.last?.id {
+                                Divider()
+                                    .padding(.leading, 48)
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsGroup(
+                title: "Contextual Actions",
+                subtitle: "Safe maintenance actions are available directly from launcher icons."
+            ) {
+                Label("Right-click an app to open it, reveal it in Finder, or hide it.", systemImage: "cursorarrow.click.2")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                Label("Apps inside folders can also be moved back to the top level.", systemImage: "folder.badge.minus")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -404,6 +477,7 @@ struct SettingsWindowView: View {
 
 enum SettingsSection: CaseIterable, Identifiable {
     case layout
+    case applications
     case appearance
     case automation
 
@@ -413,6 +487,8 @@ enum SettingsSection: CaseIterable, Identifiable {
         switch self {
         case .layout:
             return "Layout"
+        case .applications:
+            return "Applications"
         case .appearance:
             return "Appearance"
         case .automation:
@@ -424,6 +500,8 @@ enum SettingsSection: CaseIterable, Identifiable {
         switch self {
         case .layout:
             return "Rows, columns, icon size, and paging"
+        case .applications:
+            return "Hidden apps and launcher actions"
         case .appearance:
             return "Background and icons"
         case .automation:
@@ -435,11 +513,46 @@ enum SettingsSection: CaseIterable, Identifiable {
         switch self {
         case .layout:
             return "square.grid.3x3.fill"
+        case .applications:
+            return "app.badge"
         case .appearance:
             return "photo.fill"
         case .automation:
             return "sparkles"
         }
+    }
+}
+
+struct HiddenApplicationRow: View {
+    let app: InstalledApplication
+    let restore: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(nsImage: app.icon)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 36, height: 36)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.displayName)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                Text(app.bundleIdentifier ?? app.id)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Spacer(minLength: 12)
+
+            Button(action: restore) {
+                Label("Restore", systemImage: "eye")
+            }
+        }
+        .padding(.vertical, 9)
     }
 }
 

@@ -7,6 +7,7 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private var window: LauncherWindow?
     private var settingsWindow: NSWindow?
     private let settingsController = LauncherSettingsController()
+    private let applicationLibrary = ApplicationLibrary()
     private var hotKeyManager: GlobalHotKeyManager?
     private var settingsCancellable: AnyCancellable?
     private var isDismissingLauncher = false
@@ -54,7 +55,10 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         let window = LauncherWindow(contentRect: windowFrame)
         window.dismissHandler = { [weak self] in self?.dismissLauncher() }
 
-        let rootView = LauncherView(settingsController: settingsController) { [weak self] in
+        let rootView = LauncherView(
+            settingsController: settingsController,
+            library: applicationLibrary
+        ) { [weak self] in
             self?.dismissLauncher()
         }
 
@@ -145,7 +149,12 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         settingsWindow.level = .floating
         settingsWindow.minSize = NSSize(width: 700, height: 520)
         settingsWindow.center()
-        settingsWindow.contentView = NSHostingView(rootView: SettingsWindowView(controller: settingsController))
+        settingsWindow.contentView = NSHostingView(
+            rootView: SettingsWindowView(
+                controller: settingsController,
+                library: applicationLibrary
+            )
+        )
         settingsWindow.makeKeyAndOrderFront(nil)
         self.settingsWindow = settingsWindow
         NSApplication.shared.activate(ignoringOtherApps: true)

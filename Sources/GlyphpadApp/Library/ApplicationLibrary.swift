@@ -9,6 +9,7 @@ final class ApplicationLibrary: ObservableObject, @unchecked Sendable {
     @Published private(set) var apps: [InstalledApplication] = []
     @Published private(set) var folders: [FolderRecord] = []
     @Published private(set) var launcherItems: [LauncherItem] = []
+    @Published private(set) var hiddenApps: [InstalledApplication] = []
 
     private let iconCache = IconCache()
     private let appRepository: SQLiteAppRepository?
@@ -19,6 +20,8 @@ final class ApplicationLibrary: ObservableObject, @unchecked Sendable {
     private var directoryWatcher: ApplicationDirectoryWatcher?
     private var appIndex: [String: InstalledApplication] = [:]
     private var layoutOrder: [String] = []
+    private var hiddenAppIDs = Set<String>()
+    private var hasLoaded = false
 
     init() {
         do {
@@ -36,7 +39,16 @@ final class ApplicationLibrary: ObservableObject, @unchecked Sendable {
         }
     }
 
+    func loadIfNeeded() {
+        guard !hasLoaded else {
+            NSLog("Glyphpad performance: library.load.skip reason=already-loaded")
+            return
+        }
+        reload(reason: "initial")
+    }
+
     func reload(reason: String = "manual") {
+        hasLoaded = true
         startWatchingApplicationDirectories()
         let reloadStartedAt = PerformanceLog.start()
 
@@ -84,12 +96,58 @@ final class ApplicationLibrary: ObservableObject, @unchecked Sendable {
         }
     }
 
+    func revealInFinder(_ app: InstalledApplication) {
+        NSWorkspace.shared.activateFileViewerSelecting([app.url])
+    }
+
+    func setHidden(_ isHidden: Bool, app: InstalledApplication) {
+        guard let appRepository else {
+            return
+        }
+
+        do {
+            if try appRepository.fetch(bundleIdentifier: app.id) == nil {
+                try appRepository.upsert(
+                    AppRecord(
+                        bundleIdentifier: app.id,
+                        displayName: app.displayName,
+                        executablePath: app.url.path
+                    )
+                )
+            }
+            try appRepository.setHidden(isHidden, bundleIdentifier: app.id)
+            if isHidden {
+                hiddenAppIDs.insert(app.id)
+            } else {
+                hiddenAppIDs.remove(app.id)
+            }
+            updateVisibleApps()
+        } catch {
+            NSLog("Failed to update app visibility: \(error.localizedDescription)")
+        }
+    }
+
+    func restoreAllHiddenApps() {
+        do {
+            try appRepository?.restoreAllHidden()
+            hiddenAppIDs.removeAll()
+            updateVisibleApps()
+        } catch {
+            NSLog("Failed to restore hidden apps: \(error.localizedDescription)")
+        }
+    }
+
     func folder(id: UUID) -> FolderRecord? {
         folders.first { $0.id == id }
     }
 
     func apps(in folder: FolderRecord) -> [InstalledApplication] {
-        folder.appBundleIdentifiers.compactMap { appIndex[$0] }
+        folder.appBundleIdentifiers.compactMap { appID in
+            guard !hiddenAppIDs.contains(appID) else {
+                return nil
+            }
+            return appIndex[appID]
+        }
     }
 
     func handleDrop(draggedItemID: String, targetItemID: String, shouldCreateFolder: Bool) -> Bool {
@@ -358,7 +416,9 @@ final class ApplicationLibrary: ObservableObject, @unchecked Sendable {
         }
 
         do {
-            let cachedApps = try appRepository.fetchAll().compactMap { record in
+            let records = try appRepository.fetchAll()
+            hiddenAppIDs = Set(records.lazy.filter(\.isHidden).map(\.bundleIdentifier))
+            let cachedApps = records.compactMap { record in
                 InstalledApplication(record: record, iconCache: iconCache)
             }
             if !cachedApps.isEmpty {
@@ -448,13 +508,23 @@ final class ApplicationLibrary: ObservableObject, @unchecked Sendable {
 
         apps = dedupedApps
         appIndex = nextIndex
+        updateVisibleApps()
+    }
+
+    private func updateVisibleApps() {
+        hiddenApps = apps.filter { hiddenAppIDs.contains($0.id) }
         rebuildLauncherItems()
     }
 
     private func rebuildLauncherItems() {
+        let visibleApps = apps.filter { !hiddenAppIDs.contains($0.id) }
+        let visibleAppIDs = Set(visibleApps.map(\.id))
         let folderedIDs = Set(folders.flatMap(\.appBundleIdentifiers))
-        let baseItems: [LauncherItem] = folders.map(LauncherItem.folder)
-            + apps.filter { !folderedIDs.contains($0.id) }.map(LauncherItem.app)
+        let visibleFolders = folders.filter { folder in
+            !visibleAppIDs.isDisjoint(with: folder.appBundleIdentifiers)
+        }
+        let baseItems: [LauncherItem] = visibleFolders.map(LauncherItem.folder)
+            + visibleApps.filter { !folderedIDs.contains($0.id) }.map(LauncherItem.app)
         let itemsByID = Dictionary(uniqueKeysWithValues: baseItems.map { ($0.id, $0) })
         var usedIDs = Set<String>()
 
@@ -502,18 +572,49 @@ final class ApplicationLibrary: ObservableObject, @unchecked Sendable {
     }
 
     private func saveLayout(for items: [LauncherItem]) {
-        layoutOrder = items.map(\.id)
+        let visibleItemIDs = items.map(\.id)
+        let visibleItemIDSet = Set(visibleItemIDs)
+        let temporarilyHiddenLayoutIDs = temporarilyHiddenLayoutIDs()
+        var visibleIndex = 0
+        var nextLayoutOrder: [String] = []
+
+        for existingID in layoutOrder {
+            if temporarilyHiddenLayoutIDs.contains(existingID) {
+                nextLayoutOrder.append(existingID)
+            } else if visibleItemIDSet.contains(existingID), visibleIndex < visibleItemIDs.count {
+                nextLayoutOrder.append(visibleItemIDs[visibleIndex])
+                visibleIndex += 1
+            }
+        }
+        nextLayoutOrder.append(contentsOf: visibleItemIDs.dropFirst(visibleIndex))
+
+        var usedIDs = Set<String>()
+        layoutOrder = nextLayoutOrder.filter { usedIDs.insert($0).inserted }
         do {
-            try layoutRepository?.replaceAll(items.enumerated().map { index, item in
-                LauncherLayoutRecord(
-                    kind: item.layoutKind,
-                    targetIdentifier: item.targetIdentifier,
-                    positionIndex: index
-                )
+            try layoutRepository?.replaceAll(layoutOrder.enumerated().compactMap { index, itemID in
+                Self.layoutRecord(for: itemID, positionIndex: index)
             })
         } catch {
             NSLog("Failed to save launcher layout: \(error.localizedDescription)")
         }
+    }
+
+    private func temporarilyHiddenLayoutIDs() -> Set<String> {
+        let folderedAppIDs = Set(folders.flatMap(\.appBundleIdentifiers))
+        let hiddenTopLevelAppIDs = hiddenAppIDs.subtracting(folderedAppIDs).map {
+            Self.layoutID(kind: .app, targetIdentifier: $0)
+        }
+        let hiddenFolderIDs = folders.compactMap { folder -> String? in
+            let hasHiddenMembers = !hiddenAppIDs.isDisjoint(with: folder.appBundleIdentifiers)
+            let hasVisibleMembers = folder.appBundleIdentifiers.contains { appID in
+                appIndex[appID] != nil && !hiddenAppIDs.contains(appID)
+            }
+            guard hasHiddenMembers, !hasVisibleMembers else {
+                return nil
+            }
+            return Self.layoutID(kind: .folder, targetIdentifier: folder.id.uuidString)
+        }
+        return Set(hiddenTopLevelAppIDs + hiddenFolderIDs)
     }
 
     private func appSignature(_ apps: [InstalledApplication]) -> [String] {
@@ -557,5 +658,23 @@ final class ApplicationLibrary: ObservableObject, @unchecked Sendable {
         case .folder:
             return "folder-\(targetIdentifier)"
         }
+    }
+
+    private static func layoutRecord(for itemID: String, positionIndex: Int) -> LauncherLayoutRecord? {
+        if let appID = appID(from: itemID) {
+            return LauncherLayoutRecord(
+                kind: .app,
+                targetIdentifier: appID,
+                positionIndex: positionIndex
+            )
+        }
+        if let folderID = folderID(from: itemID) {
+            return LauncherLayoutRecord(
+                kind: .folder,
+                targetIdentifier: folderID.uuidString,
+                positionIndex: positionIndex
+            )
+        }
+        return nil
     }
 }

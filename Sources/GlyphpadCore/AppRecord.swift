@@ -6,6 +6,7 @@ public struct AppRecord: Equatable, Identifiable, Sendable {
     public var displayName: String
     public var executablePath: String?
     public var categoryID: UUID?
+    public var isHidden: Bool
     public var discoveredAt: Date
     public var updatedAt: Date
 
@@ -15,6 +16,7 @@ public struct AppRecord: Equatable, Identifiable, Sendable {
         displayName: String,
         executablePath: String? = nil,
         categoryID: UUID? = nil,
+        isHidden: Bool = false,
         discoveredAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -23,6 +25,7 @@ public struct AppRecord: Equatable, Identifiable, Sendable {
         self.displayName = displayName
         self.executablePath = executablePath
         self.categoryID = categoryID
+        self.isHidden = isHidden
         self.discoveredAt = discoveredAt
         self.updatedAt = updatedAt
     }

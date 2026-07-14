@@ -4,9 +4,9 @@ import SwiftUI
 
 struct LauncherView: View {
     @ObservedObject var settingsController: LauncherSettingsController
+    @ObservedObject var library: ApplicationLibrary
     let onDismiss: () -> Void
 
-    @StateObject private var library = ApplicationLibrary()
     @State private var searchText = ""
     @State private var openFolder: FolderRecord?
     @State private var isBackdropPresented = false
@@ -126,6 +126,16 @@ struct LauncherView: View {
                             library.launch(app)
                             dismiss()
                         },
+                        reveal: { app in
+                            library.revealInFinder(app)
+                            dismiss()
+                        },
+                        moveOut: { app in
+                            moveAppOutOfFolder(app, folder: folder)
+                        },
+                        hide: { app in
+                            library.setHidden(true, app: app)
+                        },
                         activeDragItemID: dragState?.item.id,
                         selectedItemID: selectedItemID,
                         onInternalDragChanged: updateInternalDrag,
@@ -162,17 +172,20 @@ struct LauncherView: View {
             currentPageID = 0
             selectedItemID = searchQuery.isEmpty ? nil : filteredItems.first?.id
         }
-        .onChange(of: filteredItems.map(\.id)) { _, visibleItemIDs in
-            guard openFolder == nil else {
+        .onChange(of: keyboardItems.map(\.id)) { _, visibleItemIDs in
+            if openFolder != nil, visibleItemIDs.isEmpty {
+                closeOpenFolder()
                 return
             }
             guard let selectedItemID, visibleItemIDs.contains(selectedItemID) else {
-                self.selectedItemID = searchQuery.isEmpty ? nil : visibleItemIDs.first
+                self.selectedItemID = openFolder != nil || !searchQuery.isEmpty
+                    ? visibleItemIDs.first
+                    : nil
                 return
             }
         }
         .onAppear {
-            library.reload()
+            library.loadIfNeeded()
             DispatchQueue.main.async {
                 withAnimation(LauncherPresentationAnimation.backdropIn) {
                     isBackdropPresented = true
@@ -255,6 +268,7 @@ struct LauncherView: View {
                                             library.launch(app)
                                             dismiss()
                                         },
+                                        dismiss: dismiss,
                                         isKeyboardSelected: selectedItemID == item.id,
                                         dragVisualState: dragVisualState,
                                         onInternalDragChanged: updateInternalDrag,
@@ -492,10 +506,26 @@ struct LauncherView: View {
     private func closeOpenFolder() {
         let closingFolderID = openFolder.map { LauncherItem.folder($0).id }
         openFolder = nil
-        selectedItemID = closingFolderID
+        selectedItemID = closingFolderID.flatMap { folderID in
+            filteredItems.contains { $0.id == folderID } ? folderID : nil
+        }
         suppressFolderOpen = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) {
             suppressFolderOpen = false
+        }
+    }
+
+    private func moveAppOutOfFolder(_ app: InstalledApplication, folder: FolderRecord) {
+        guard library.moveAppOutOfFolder(
+            draggedItemID: LauncherItem.app(app).id,
+            sourceFolderID: folder.id
+        ) else {
+            return
+        }
+
+        openFolder = library.folder(id: folder.id)
+        selectedItemID = openFolder.flatMap { updatedFolder in
+            library.apps(in: updatedFolder).first.map { LauncherItem.app($0).id }
         }
     }
 
